@@ -1,0 +1,122 @@
+import { getSpotifyToken } from '../auth/spotify.js';
+import { sleep } from '../util.js';
+
+const BASE = 'https://api.spotify.com/v1';
+
+export interface Track {
+  id: string;
+  uri: string;
+  name: string;
+  duration_ms: number;
+  explicit: boolean;
+  is_playable?: boolean;
+  artists: { id: string; name: string }[];
+}
+
+export class SpotifyError extends Error {
+  status: number;
+  reason: string | undefined;
+  constructor(status: number, message: string, reason?: string) {
+    super(message);
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+async function call<T>(method: string, path: string, query?: Record<string, string>): Promise<T | null> {
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
+
+  for (let attempt = 0; ; attempt++) {
+    const token = await getSpotifyToken(attempt > 0);
+    const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` } });
+
+    if (res.status === 401 && attempt === 0) continue; // refresh the token once
+    if (res.status === 429 && attempt < 2) {
+      await sleep(Math.min(Number(res.headers.get('Retry-After') ?? 1), 5) * 1000);
+      continue;
+    }
+
+    const text = await res.text();
+    let body: any = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = null; // some endpoints answer with a non-JSON body on success
+    }
+    if (!res.ok) {
+      const err = body?.error;
+      throw new SpotifyError(res.status, err?.message ?? `Spotify API ${res.status}`, err?.reason);
+    }
+    return body as T | null;
+  }
+}
+
+/** Pulls a track ID out of an open.spotify.com link or a spotify:track: URI. */
+export function parseTrackId(input: string): string | null {
+  const m =
+    input.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/i) ??
+    input.match(/spotify:track:([A-Za-z0-9]{22})/);
+  return m?.[1] ?? null;
+}
+
+export async function searchTrack(query: string): Promise<Track | null> {
+  const data = await call<{ tracks: { items: Track[] } }>('GET', '/search', {
+    q: query,
+    type: 'track',
+    limit: '1',
+    market: 'from_token',
+  });
+  return data?.tracks.items[0] ?? null;
+}
+
+export async function getTrack(id: string): Promise<Track | null> {
+  try {
+    return await call<Track>('GET', `/tracks/${id}`, { market: 'from_token' });
+  } catch (err) {
+    if (err instanceof SpotifyError && (err.status === 404 || err.status === 400)) return null;
+    throw err;
+  }
+}
+
+export async function addToQueue(uri: string): Promise<void> {
+  await call('POST', '/me/player/queue', { uri });
+}
+
+export async function skipToNext(): Promise<void> {
+  await call('POST', '/me/player/next');
+}
+
+export interface PlayerQueue {
+  currently_playing: { uri: string; name: string } | null;
+  queue: { uri: string; name: string }[];
+}
+
+export async function getQueue(): Promise<PlayerQueue> {
+  const data = await call<PlayerQueue>('GET', '/me/player/queue');
+  return { currently_playing: data?.currently_playing ?? null, queue: data?.queue ?? [] };
+}
+
+export async function getCurrentlyPlaying(): Promise<Track | null> {
+  const data = await call<{ item: Track | null; currently_playing_type: string }>(
+    'GET',
+    '/me/player/currently-playing',
+    { market: 'from_token' },
+  );
+  return data?.currently_playing_type === 'track' ? data.item : null;
+}
+
+export async function getProfile(): Promise<{ id: string; display_name?: string; product?: string } | null> {
+  return call('GET', '/me');
+}
+
+/** A chat-friendly explanation of a Spotify failure. */
+export function describeSpotifyError(err: unknown): string | null {
+  if (!(err instanceof SpotifyError)) return null;
+  if (err.reason === 'NO_ACTIVE_DEVICE' || err.status === 404) {
+    return 'Spotify ของสตรีมเมอร์ยังไม่ได้เปิดเพลงอยู่ เปิดเพลงก่อนแล้วลองใหม่นะ';
+  }
+  if (err.reason === 'PREMIUM_REQUIRED') return 'ต้องใช้ Spotify Premium ถึงจะเพิ่มคิวได้';
+  if (err.status === 429) return 'Spotify ถูกเรียกถี่เกินไป รอสักครู่แล้วลองใหม่นะ';
+  return `Spotify ตอบกลับผิดพลาด (${err.status})`;
+}

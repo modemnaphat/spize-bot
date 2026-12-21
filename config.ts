@@ -1,0 +1,39 @@
+import type { BotConfig } from './src/config.js';
+
+/**
+ * ตั้งค่าบอท แก้แล้วต้อง commit และ deploy ใหม่ถึงจะมีผล
+ * ช่องที่เป็น ID ของ Spotify วางลิงก์ Spotify ทั้งลิงก์ได้เลย
+ */
+export const settings: BotConfig = {
+  // ชื่อช่อง Twitch ของคุณ (ตัวพิมพ์เล็ก)
+  channel: 'ใส่ชื่อช่อง_twitch_ของคุณ',
+
+  // ตัวนำหน้าคำสั่ง
+  prefix: '!',
+
+  songRequests: {
+    // เปิดรับขอเพลงไว้ก่อน (ม็อดใช้ !sropen / !srclose สลับได้)
+    openByDefault: true,
+    // ใครขอเพลงได้: 'everyone' | 'subscriber' | 'vip' | 'moderator' | 'broadcaster'
+    allowedRoles: ['everyone'],
+    // ต้องรอกี่วินาทีก่อนขอเพลงถัดไป
+    userCooldownSeconds: 60,
+    // แต่ละคนมีเพลงรอในคิวได้สูงสุดกี่เพลง (0 = ไม่จำกัด)
+    maxPendingPerUser: 2,
+    // ความยาวเพลงสูงสุด เป็นวินาที (0 = ไม่จำกัด)
+    maxDurationSeconds: 420,
+    // รับเพลง explicit หรือไม่
+    allowExplicit: true,
+    // ห้ามขอเพลงเดิมซ้ำภายในกี่นาที
+    preventDuplicateMinutes: 30,
+    // เพลงหรือศิลปินที่ห้ามขอ
+    blockedTrackIds: [],
+    blockedArtistIds: [],
+    // เปิดแล้วจะขอได้เฉพาะศิลปินหรือเพลงในรายการนี้เท่านั้น (เช่น เพลงที่สตรีมได้ไม่ติดลิขสิทธิ์)
+    whitelist: {
+      enabled: false,
+      artistIds: [],
+      trackIds: [],
+    },
+  },
+};
