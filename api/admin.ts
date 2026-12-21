@@ -3,7 +3,7 @@ import { getBotAccount, twitchRedirectUri } from '../src/auth/twitch.js';
 import { config } from '../src/config.js';
 import { backToAdmin, escapeHtml, html, isSameOrigin, requireAdmin } from '../src/http.js';
 import { isOpen, recentRequests, setOpen } from '../src/requests.js';
-import { getProfile } from '../src/spotify/api.js';
+import { diagnose, getProfile } from '../src/spotify/api.js';
 import { ensureChatSubscription, eventsubCallbackUrl, findChatSubscription } from '../src/twitch/eventsub.js';
 import { errorMessage, PATHS } from '../src/util.js';
 
@@ -83,7 +83,7 @@ export async function GET(request: Request): Promise<Response> {
   th{width:9rem;font-weight:600}
   form{display:inline} button,.btn{display:inline-block;margin:2px;padding:.35rem .7rem;border:1px solid #9146ff;background:#fff;color:#9146ff;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}
   button:hover,.btn:hover{background:#9146ff;color:#fff}
-  .note{padding:.7rem 1rem;border-radius:6px;margin:1rem 0}
+  .note{padding:.7rem 1rem;border-radius:6px;margin:1rem 0;white-space:pre-line}
   .ok{background:#e8f7ee} .err{background:#fdecec}
   code{background:#eee;padding:.1rem .3rem;border-radius:4px;word-break:break-all}
   small{color:#666}
@@ -94,7 +94,7 @@ ${error ? `<div class="note err">${escapeHtml(error)}</div>` : ''}
 
 <h2>สถานะ</h2>
 <table>
-${row('Spotify', spotify, link(PATHS.spotifyAuth, spotify.ok ? 'เชื่อมใหม่' : 'เชื่อม Spotify'))}
+${row('Spotify', spotify, link(PATHS.spotifyAuth, spotify.ok ? 'เชื่อมใหม่' : 'เชื่อม Spotify') + button('spotify-test', 'ทดสอบ Spotify'))}
 ${row('บัญชีบอท', bot, link(`${PATHS.twitchAuth}?role=bot`, 'อนุญาตบัญชีบอท'))}
 ${row('แชท Twitch', chat, button('subscribe', 'เชื่อมแชทใหม่') + link(`${PATHS.twitchAuth}?role=broadcaster`, 'อนุญาตจากบัญชีช่อง'))}
 ${row('การขอเพลง', open, button('open', 'เปิด') + button('close', 'ปิด'))}
@@ -123,6 +123,10 @@ export async function POST(request: Request): Promise<Response> {
     switch (action) {
       case 'subscribe':
         return backToAdmin(await ensureChatSubscription());
+      case 'spotify-test': {
+        const results = await diagnose();
+        return backToAdmin(results.join('\n'), results.some((r) => r.startsWith('❌')));
+      }
       case 'open':
         await setOpen(true);
         return backToAdmin('เปิดรับขอเพลงแล้ว');

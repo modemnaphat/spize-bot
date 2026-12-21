@@ -118,5 +118,43 @@ export function describeSpotifyError(err: unknown): string | null {
   }
   if (err.reason === 'PREMIUM_REQUIRED') return 'ต้องใช้ Spotify Premium ถึงจะเพิ่มคิวได้';
   if (err.status === 429) return 'Spotify ถูกเรียกถี่เกินไป รอสักครู่แล้วลองใหม่นะ';
-  return `Spotify ตอบกลับผิดพลาด (${err.status})`;
+  return `Spotify ตอบกลับผิดพลาด (${err.status}: ${err.message.slice(0, 120)})`;
+}
+
+/**
+ * Calls each Spotify endpoint the bot uses (without changing the queue) and
+ * reports which ones work, for the admin page.
+ */
+export async function diagnose(): Promise<string[]> {
+  const results: string[] = [];
+  const step = async (name: string, fn: () => Promise<string>) => {
+    try {
+      results.push(`✅ ${name}: ${await fn()}`);
+    } catch (err) {
+      const detail =
+        err instanceof SpotifyError
+          ? `${err.status}${err.reason ? ` ${err.reason}` : ''}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : String(err);
+      results.push(`❌ ${name}: ${detail}`);
+    }
+  };
+
+  await step('profile', async () => {
+    const p = await getProfile();
+    return `${p?.display_name ?? p?.id} (product: ${p?.product ?? 'ไม่ระบุ'})`;
+  });
+  await step('currently playing', async () => (await getCurrentlyPlaying())?.name ?? 'ไม่ได้เล่นอยู่');
+  await step('queue', async () => `${(await getQueue()).queue.length} เพลงในคิว`);
+  let found: Track | null = null;
+  await step('search', async () => {
+    found = await searchTrack('Bohemian Rhapsody');
+    return found ? `${found.name} (${found.id})` : 'ไม่พบ';
+  });
+  await step('track by id', async () => {
+    const id = (found as Track | null)?.id ?? '4u7EnebtmKWzUH433cf5Qv';
+    return (await getTrack(id))?.name ?? 'ไม่พบ';
+  });
+  return results;
 }
