@@ -11,6 +11,9 @@ export const settings: BotConfig = {
   // ตัวนำหน้าคำสั่ง
   prefix: '!',
 
+  // ชื่อคำสั่งขอเพลง (ไม่ใช้ sr เพื่อไม่ชนกับ Nightbot) พิมพ์ติดกันได้ เช่น !ขอเพลงรักแรกพบ
+  requestCommand: 'ขอเพลง',
+
   songRequests: {
     // เปิดรับขอเพลงไว้ก่อน (ม็อดใช้ !sropen / !srclose สลับได้)
     openByDefault: true,

@@ -58,7 +58,7 @@ export async function sr(ctx: CommandContext): Promise<void> {
 
   const input = ctx.args.trim();
   if (!input) {
-    return ctx.reply(`วิธีใช้: ${config.prefix}sr ชื่อเพลง ชื่อศิลปิน หรือวางลิงก์เพลงจาก Spotify`);
+    return ctx.reply(`วิธีใช้: ${config.prefix}${config.requestCommand} ชื่อเพลง ชื่อศิลปิน หรือวางลิงก์เพลงจาก Spotify`);
   }
 
   // Start the cooldown now so two quick requests can't both get through;

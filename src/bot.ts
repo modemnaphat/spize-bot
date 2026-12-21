@@ -1,5 +1,5 @@
-import { COMMANDS } from './commands/index.js';
-import { isPrivileged, type ChatUser } from './commands/types.js';
+import { COMMANDS, REQUEST_COMMAND } from './commands/index.js';
+import { isPrivileged, type ChatUser, type Command } from './commands/types.js';
 import { config, type Role } from './config.js';
 import { describeSpotifyError } from './spotify/api.js';
 import type { ChatMessageEvent } from './twitch/eventsub.js';
@@ -15,6 +15,27 @@ const BADGE_ROLES: Record<string, Role> = {
   founder: 'subscriber',
 };
 
+const ALL_COMMANDS: Record<string, Command> = { ...COMMANDS, [config.requestCommand]: REQUEST_COMMAND };
+const NAMES_LONGEST_FIRST = Object.keys(ALL_COMMANDS).sort((a, b) => b.length - a.length);
+
+/**
+ * Finds the command at the start of the text (after the prefix). English
+ * names need a space or the end after them, so "!songs" is not "!song";
+ * Thai names may run straight into the song name ("!ขอเพลงรักแรกพบ"),
+ * because Thai is usually written without spaces.
+ */
+export function matchCommand(body: string): { name: string; command: Command; args: string } | null {
+  const lower = body.toLowerCase();
+  for (const name of NAMES_LONGEST_FIRST) {
+    if (!lower.startsWith(name)) continue;
+    const next = body.charAt(name.length);
+    const latinName = /^[a-z0-9_]+$/.test(name);
+    if (latinName && next !== '' && !/\s/.test(next)) continue;
+    return { name, command: ALL_COMMANDS[name]!, args: body.slice(name.length).trim() };
+  }
+  return null;
+}
+
 /** Handles one chat message delivered by the EventSub webhook. */
 export async function handleChatMessage(event: ChatMessageEvent, botUserId: string): Promise<void> {
   const channelId = event.broadcaster_user_id;
@@ -26,10 +47,9 @@ export async function handleChatMessage(event: ChatMessageEvent, botUserId: stri
 
   const text = event.message.text.trim();
   if (!text.startsWith(config.prefix)) return;
-  const [rawName = '', ...rest] = text.slice(config.prefix.length).split(/\s+/);
-  const name = rawName.toLowerCase();
-  const command = COMMANDS[name];
-  if (!command) return;
+  const match = matchCommand(text.slice(config.prefix.length));
+  if (!match) return;
+  const { name, command, args } = match;
 
   const roles = new Set<Role>(['everyone']);
   for (const badge of event.badges) {
@@ -48,7 +68,7 @@ export async function handleChatMessage(event: ChatMessageEvent, botUserId: stri
   const reply = (message: string) => sendChatMessage(channelId, botUserId, message, event.message_id);
 
   try {
-    await command.run({ args: rest.join(' '), user, config, reply });
+    await command.run({ args, user, config, reply });
   } catch (err) {
     logError('command', `${config.prefix}${name} จาก ${user.displayName}:`, errorMessage(err));
     const friendly = describeSpotifyError(err) ?? 'เกิดข้อผิดพลาด ลองใหม่อีกครั้งนะ';

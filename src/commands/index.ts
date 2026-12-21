@@ -14,9 +14,10 @@ async function syncOrCached(): Promise<{ pending: SongRequest[]; nowPlaying: Son
   }
 }
 
-export const COMMANDS: Record<string, Command> = {
-  sr: { run: sr },
+/** The song request command; its name comes from config.requestCommand. */
+export const REQUEST_COMMAND: Command = { run: sr };
 
+export const COMMANDS: Record<string, Command> = {
   song: {
     async run(ctx) {
       const track = await getCurrentlyPlaying();
@@ -49,7 +50,7 @@ export const COMMANDS: Record<string, Command> = {
     modOnly: true,
     async run(ctx) {
       await setOpen(true);
-      await ctx.reply(`🎶 เปิดรับขอเพลงแล้ว! พิมพ์ ${ctx.config.prefix}sr ชื่อเพลง ได้เลย`);
+      await ctx.reply(`🎶 เปิดรับขอเพลงแล้ว! พิมพ์ ${ctx.config.prefix}${ctx.config.requestCommand} ชื่อเพลง ได้เลย`);
     },
   },
 

@@ -6,6 +6,7 @@ export type Role = (typeof ROLES)[number];
 export interface BotConfig {
   channel: string;
   prefix: string;
+  requestCommand: string;
   songRequests: {
     openByDefault: boolean;
     allowedRoles: Role[];
@@ -31,6 +32,7 @@ function normalize(raw: BotConfig): BotConfig {
   return {
     channel: raw.channel.trim().toLowerCase().replace(/^@/, ''),
     prefix: raw.prefix.trim() || '!',
+    requestCommand: raw.requestCommand.trim().toLowerCase() || 'sr',
     songRequests: {
       ...sr,
       blockedTrackIds: sr.blockedTrackIds.map(normalizeSpotifyId),
