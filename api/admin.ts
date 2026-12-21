@@ -41,8 +41,10 @@ export async function GET(request: Request): Promise<Response> {
     check(async () => {
       if (!(await isSpotifyConnected())) return { ok: false, text: 'ยังไม่ได้เชื่อม' };
       const p = await getProfile();
-      const premium = p?.product === 'premium';
-      return { ok: premium, text: `${p?.display_name ?? p?.id}${premium ? '' : ' (ไม่ใช่ Premium: เพิ่มคิวไม่ได้)'}` };
+      // Spotify no longer reports `product` to apps in development mode, so
+      // only warn when it explicitly says the account is not Premium.
+      const notPremium = p?.product !== undefined && p.product !== 'premium';
+      return { ok: !notPremium, text: `${p?.display_name ?? p?.id}${notPremium ? ' (ไม่ใช่ Premium: เพิ่มคิวไม่ได้)' : ''}` };
     }),
     check(async () => {
       const account = await getBotAccount();
