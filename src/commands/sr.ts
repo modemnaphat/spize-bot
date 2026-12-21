@@ -9,7 +9,8 @@ import {
   getPending,
   type SongRequest,
 } from '../requests.js';
-import { addToQueue, getTrack, parseTrackId, searchTrack, type Track } from '../spotify/api.js';
+import { addToQueue, getTrack, parseTrackId, type Track } from '../spotify/api.js';
+import { findTrack } from '../spotify/search.js';
 import { errorMessage, formatDuration, log, logError } from '../util.js';
 import { isPrivileged, type CommandContext } from './types.js';
 
@@ -87,11 +88,11 @@ export async function sr(ctx: CommandContext): Promise<void> {
     let track: Track | null;
     const trackId = parseTrackId(input);
     if (trackId) {
-      track = await getTrack(trackId);
+      track = await getTrack(trackId, config.market);
     } else if (/https?:\/\/|spotify:/i.test(input)) {
       return ctx.reply('รองรับเฉพาะลิงก์เพลง (track) จาก Spotify หรือพิมพ์ชื่อเพลงก็ได้นะ');
     } else {
-      track = await searchTrack(input);
+      track = await findTrack(input, config.market);
     }
 
     if (!track) return ctx.reply(`หาเพลง "${input.slice(0, 60)}" ไม่เจอ ลองใส่ชื่อศิลปินด้วยนะ`);

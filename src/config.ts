@@ -7,6 +7,8 @@ export interface BotConfig {
   channel: string;
   prefix: string;
   requestCommand: string;
+  /** ISO country code used for searches, e.g. TH. */
+  market: string;
   songRequests: {
     openByDefault: boolean;
     allowedRoles: Role[];
@@ -33,6 +35,7 @@ function normalize(raw: BotConfig): BotConfig {
     channel: raw.channel.trim().toLowerCase().replace(/^@/, ''),
     prefix: raw.prefix.trim() || '!',
     requestCommand: raw.requestCommand.trim().toLowerCase() || 'sr',
+    market: /^[A-Za-z]{2}$/.test(raw.market.trim()) ? raw.market.trim().toUpperCase() : 'TH',
     songRequests: {
       ...sr,
       blockedTrackIds: sr.blockedTrackIds.map(normalizeSpotifyId),

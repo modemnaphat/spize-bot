@@ -14,6 +14,9 @@ export const settings: BotConfig = {
   // ชื่อคำสั่งขอเพลง (ไม่ใช้ sr เพื่อไม่ชนกับ Nightbot) พิมพ์ติดกันได้ เช่น !ขอเพลงรักแรกพบ
   requestCommand: 'ขอเพลง',
 
+  // ประเทศที่ใช้ค้นหาเพลง (รหัส 2 ตัว) ช่วยให้หาเพลงไทยเจอแม่นขึ้น
+  market: 'TH',
+
   songRequests: {
     // เปิดรับขอเพลงไว้ก่อน (ม็อดใช้ !sropen / !srclose สลับได้)
     openByDefault: true,

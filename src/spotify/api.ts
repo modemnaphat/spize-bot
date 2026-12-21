@@ -60,18 +60,24 @@ export function parseTrackId(input: string): string | null {
   return m?.[1] ?? null;
 }
 
-export async function searchTrack(query: string): Promise<Track | null> {
-  const data = await call<{ tracks: { items: Track[] } }>('GET', '/search', {
+/** Up to 10 tracks (the most Spotify allows apps in development mode). */
+export async function searchTracks(query: string, market?: string): Promise<Track[]> {
+  const data = await call<{ tracks: { items: (Track | null)[] } }>('GET', '/search', {
     q: query,
     type: 'track',
-    limit: '1',
+    limit: '10',
+    ...(market ? { market } : {}),
   });
-  return data?.tracks.items[0] ?? null;
+  return (data?.tracks.items ?? []).filter((t): t is Track => t !== null);
 }
 
-export async function getTrack(id: string): Promise<Track | null> {
+export async function searchTrack(query: string, market?: string): Promise<Track | null> {
+  return (await searchTracks(query, market))[0] ?? null;
+}
+
+export async function getTrack(id: string, market?: string): Promise<Track | null> {
   try {
-    return await call<Track>('GET', `/tracks/${id}`);
+    return await call<Track>('GET', `/tracks/${id}`, market ? { market } : undefined);
   } catch (err) {
     if (err instanceof SpotifyError && (err.status === 404 || err.status === 400)) return null;
     throw err;
