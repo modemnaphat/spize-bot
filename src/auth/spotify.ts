@@ -1,4 +1,4 @@
-import { getJSON, setJSON } from '../redis.js';
+import { getJSON, setJSON } from '../store.js';
 import { PATHS, publicUrl, requireEnv } from '../util.js';
 
 const KEY = 'spotify:token';

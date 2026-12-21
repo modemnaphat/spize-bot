@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import { handleChatMessage } from '../../src/bot.js';
-import { redis } from '../../src/redis.js';
+import { kvSetIfAbsent } from '../../src/store.js';
 import { verifySignature, type ChatMessageEvent } from '../../src/twitch/eventsub.js';
 import { errorMessage, log, logError, requireEnv } from '../../src/util.js';
 
@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
 
     case 'notification': {
       // Twitch may deliver the same message more than once.
-      const first = await redis<string | null>('SET', `eventsub:${id}`, '1', 'NX', 'EX', MAX_AGE_MS / 1000);
+      const first = await kvSetIfAbsent(`eventsub:${id}`, '1', MAX_AGE_MS / 1000);
       if (first && message.subscription?.type === 'channel.chat.message') {
         const botUserId: string = message.subscription.condition.user_id;
         // Answer Twitch right away, then handle the command.

@@ -6,7 +6,7 @@
 ```
 แชท Twitch ──(EventSub webhook)──▶ Vercel /api/twitch/eventsub ──▶ Spotify Web API (เพิ่มคิว)
                                          │                               
-                                         ├─▶ Upstash Redis (token, cooldown, คิว, ประวัติ)
+                                         ├─▶ Supabase (token, cooldown, คิว, ประวัติ)
                                          └─▶ Twitch API (ตอบกลับในแชท)
 ```
 
@@ -24,8 +24,13 @@
    (หรือรัน `npx vercel --prod` ในโฟลเดอร์นี้)
 2. จดโดเมน production ไว้ เช่น `https://spize-bot.vercel.app`
 
-### 3. เพิ่ม Redis
-ในโปรเจกต์บน Vercel ไปที่ **Storage → Upstash (Redis) → Create** แล้วกด Connect กับโปรเจกต์นี้ Vercel จะใส่ `KV_REST_API_URL` และ `KV_REST_API_TOKEN` ให้เอง
+### 3. เตรียม Supabase
+ใช้โปรเจกต์ Supabase ที่มีอยู่แล้วได้เลย
+1. ไปที่ **SQL Editor** วางเนื้อหาไฟล์ `supabase/setup.sql` แล้วกด **Run**
+   - สคริปต์จะสร้างเฉพาะตารางและฟังก์ชันที่ขึ้นต้นด้วย `spize_` ไม่ยุ่งกับตารางอื่น
+   - เปิด RLS ไว้ จึงมีแค่ฝั่ง server ที่ใช้คีย์ลับเข้าถึงได้
+   - รันซ้ำได้ ไม่เสียหาย
+2. ไปที่ **Project Settings → API** แล้วคัดลอก **Project URL** และคีย์ **service_role** (หรือ secret key `sb_secret_...`)
 
 ### 4. สร้างแอป Spotify
 1. เข้า https://developer.spotify.com/dashboard แล้วกด **Create app**
@@ -49,6 +54,8 @@
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | จากข้อ 4 |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | จากข้อ 5 |
 | `TWITCH_EVENTSUB_SECRET` | ข้อความสุ่มยาว 10–100 ตัว เช่น สร้างจาก password generator |
+| `SUPABASE_URL` | Project URL จากข้อ 3 |
+| `SUPABASE_SERVICE_ROLE_KEY` | คีย์ service_role หรือ secret key จากข้อ 3 (ห้ามใช้คีย์ anon) |
 
 จากนั้นไปที่ **Deployments** แล้วกด **Redeploy** เพื่อให้ค่าใหม่มีผล
 

@@ -1,32 +1,35 @@
-import { getJSON, redis, setJSON } from './redis.js';
 import { getQueue } from './spotify/api.js';
+import {
+  getJSON,
+  kvDel,
+  kvGet,
+  kvSet,
+  kvSetIfAbsent,
+  kvTtl,
+  logRequest,
+  setJSON,
+  type LoggedRequest,
+} from './store.js';
 
-export interface SongRequest {
-  uri: string;
-  title: string;
-  userId: string;
-  userName: string;
-  addedAt: number;
-}
+export type SongRequest = LoggedRequest;
+export { recentRequests } from './store.js';
 
 const KEYS = {
   open: 'sr:open',
   pending: 'sr:pending',
   nowPlaying: 'sr:nowplaying',
-  log: 'sr:log',
   cooldown: (userId: string) => `sr:cd:${userId}`,
   recent: (uri: string) => `sr:recent:${uri}`,
 };
 const MAX_AGE_MS = 3 * 60 * 60 * 1000;
-const LOG_SIZE = 200;
 
 export async function isOpen(defaultOpen: boolean): Promise<boolean> {
-  const value = await redis<string | null>('GET', KEYS.open);
+  const value = await kvGet(KEYS.open);
   return value === null ? defaultOpen : value === '1';
 }
 
-export async function setOpen(open: boolean): Promise<void> {
-  await redis('SET', KEYS.open, open ? '1' : '0');
+export function setOpen(open: boolean): Promise<void> {
+  return kvSet(KEYS.open, open ? '1' : '0');
 }
 
 /**
@@ -35,21 +38,19 @@ export async function setOpen(open: boolean): Promise<void> {
  */
 export async function reserveCooldown(userId: string, seconds: number): Promise<number> {
   if (seconds <= 0) return 0;
-  const ok = await redis<string | null>('SET', KEYS.cooldown(userId), '1', 'NX', 'EX', seconds);
-  if (ok) return 0;
-  const ttl = await redis<number>('TTL', KEYS.cooldown(userId));
-  return Math.max(ttl, 1);
+  if (await kvSetIfAbsent(KEYS.cooldown(userId), '1', seconds)) return 0;
+  return Math.max(await kvTtl(KEYS.cooldown(userId)), 1);
 }
 
-export async function releaseCooldown(userId: string): Promise<void> {
-  await redis('DEL', KEYS.cooldown(userId));
+export function releaseCooldown(userId: string): Promise<void> {
+  return kvDel(KEYS.cooldown(userId));
 }
 
 export async function getPending(): Promise<SongRequest[]> {
   return (await getJSON<SongRequest[]>(KEYS.pending)) ?? [];
 }
 
-export async function getNowPlaying(): Promise<SongRequest | null> {
+export function getNowPlaying(): Promise<SongRequest | null> {
   return getJSON<SongRequest>(KEYS.nowPlaying);
 }
 
@@ -75,7 +76,7 @@ export async function syncWithSpotify(): Promise<{ pending: SongRequest[]; nowPl
   const writes: Promise<unknown>[] = [];
   if (stillPending.length !== pending.length) writes.push(setJSON(KEYS.pending, stillPending));
   if (nowPlaying?.uri !== previous?.uri) {
-    writes.push(nowPlaying ? setJSON(KEYS.nowPlaying, nowPlaying) : redis('DEL', KEYS.nowPlaying));
+    writes.push(nowPlaying ? setJSON(KEYS.nowPlaying, nowPlaying) : kvDel(KEYS.nowPlaying));
   }
   await Promise.all(writes);
   return { pending: stillPending, nowPlaying };
@@ -83,7 +84,7 @@ export async function syncWithSpotify(): Promise<{ pending: SongRequest[]; nowPl
 
 export async function isDuplicate(uri: string, pending: SongRequest[]): Promise<boolean> {
   if (pending.some((r) => r.uri === uri)) return true;
-  return (await redis<number>('EXISTS', KEYS.recent(uri))) === 1;
+  return (await kvGet(KEYS.recent(uri))) !== null;
 }
 
 /** Records a request that was added to Spotify. Returns its position among pending requests. */
@@ -92,13 +93,8 @@ export async function recordRequest(req: SongRequest, duplicateMinutes: number):
   pending.push(req);
   await Promise.all([
     setJSON(KEYS.pending, pending),
-    duplicateMinutes > 0 ? redis('SET', KEYS.recent(req.uri), '1', 'EX', duplicateMinutes * 60) : null,
-    redis('LPUSH', KEYS.log, JSON.stringify(req)).then(() => redis('LTRIM', KEYS.log, 0, LOG_SIZE - 1)),
+    duplicateMinutes > 0 ? kvSet(KEYS.recent(req.uri), '1', duplicateMinutes * 60) : null,
+    logRequest(req),
   ]);
   return pending.length;
-}
-
-export async function recentRequests(count: number): Promise<SongRequest[]> {
-  const items = await redis<string[]>('LRANGE', KEYS.log, 0, count - 1);
-  return items.map((s) => JSON.parse(s) as SongRequest);
 }

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { redis, setJSON } from './redis.js';
+import { kvTake, setJSON } from './store.js';
 import { PATHS, publicUrl, requireEnv } from './util.js';
 
 export function escapeHtml(value: unknown): string {
@@ -67,6 +67,6 @@ export async function createOAuthState(state: OAuthState): Promise<string> {
 /** One-time use: the state is deleted as it is read. */
 export async function consumeOAuthState(id: string | null): Promise<OAuthState | null> {
   if (!id || !/^[0-9a-f]{48}$/.test(id)) return null;
-  const raw = await redis<string | null>('GETDEL', `oauth:${id}`);
+  const raw = await kvTake(`oauth:${id}`);
   return raw ? (JSON.parse(raw) as OAuthState) : null;
 }

@@ -1,4 +1,4 @@
-import { getJSON, redis, setJSON } from '../redis.js';
+import { getJSON, kvDel, kvGet, kvSet, setJSON } from '../store.js';
 import { PATHS, publicUrl, requireEnv } from '../util.js';
 
 const APP_TOKEN_KEY = 'twitch:app_token';
@@ -41,15 +41,15 @@ async function tokenRequest(params: Record<string, string>): Promise<Record<stri
 }
 
 export async function getAppToken(): Promise<string> {
-  const cached = await redis<string | null>('GET', APP_TOKEN_KEY);
+  const cached = await kvGet(APP_TOKEN_KEY);
   if (cached) return cached;
   const data = await tokenRequest({ grant_type: 'client_credentials' });
-  await redis('SET', APP_TOKEN_KEY, data.access_token, 'EX', Math.max(60, data.expires_in - 600));
+  await kvSet(APP_TOKEN_KEY, data.access_token, Math.max(60, data.expires_in - 600));
   return data.access_token as string;
 }
 
-export async function invalidateAppToken(): Promise<void> {
-  await redis('DEL', APP_TOKEN_KEY);
+export function invalidateAppToken(): Promise<void> {
+  return kvDel(APP_TOKEN_KEY);
 }
 
 export function getBotAccount(): Promise<BotAccount | null> {
