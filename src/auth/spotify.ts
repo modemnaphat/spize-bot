@@ -2,20 +2,30 @@ import { getJSON, setJSON } from '../store.js';
 import { PATHS, publicUrl, requireEnv } from '../util.js';
 
 const KEY = 'spotify:token';
-const SCOPES = ['user-modify-playback-state', 'user-read-playback-state', 'user-read-currently-playing'];
+export const SPOTIFY_SCOPES = [
+  'user-modify-playback-state',
+  'user-read-playback-state',
+  'user-read-currently-playing',
+];
 
 interface StoredToken {
   access_token: string;
   refresh_token: string;
   /** epoch ms */
   expires_at: number;
+  /** Scopes Spotify actually granted (absent on tokens saved before this was recorded). */
+  scope?: string[];
 }
 
 export function spotifyRedirectUri(): string {
   return publicUrl() + PATHS.spotifyAuth;
 }
 
-async function tokenRequest(params: Record<string, string>, previousRefresh?: string): Promise<StoredToken> {
+async function tokenRequest(
+  params: Record<string, string>,
+  previousRefresh?: string,
+  previousScope?: string[],
+): Promise<StoredToken> {
   const id = requireEnv('SPOTIFY_CLIENT_ID');
   const secret = requireEnv('SPOTIFY_CLIENT_SECRET');
   const res = await fetch('https://accounts.spotify.com/api/token', {
@@ -36,7 +46,12 @@ async function tokenRequest(params: Record<string, string>, previousRefresh?: st
     access_token: data.access_token,
     refresh_token: refresh, // Spotify may omit it on refresh: keep the old one
     expires_at: Date.now() + data.expires_in * 1000,
+    scope: typeof data.scope === 'string' && data.scope ? data.scope.split(' ') : previousScope,
   };
+}
+
+export async function getGrantedScopes(): Promise<string[] | null> {
+  return (await getJSON<StoredToken>(KEY))?.scope ?? null;
 }
 
 export async function isSpotifyConnected(): Promise<boolean> {
@@ -51,6 +66,7 @@ export async function getSpotifyToken(forceRefresh = false): Promise<string> {
   const fresh = await tokenRequest(
     { grant_type: 'refresh_token', refresh_token: token.refresh_token },
     token.refresh_token,
+    token.scope,
   );
   await setJSON(KEY, fresh);
   return fresh.access_token;
@@ -61,7 +77,7 @@ export function spotifyAuthorizeUrl(state: string): string {
   url.searchParams.set('client_id', requireEnv('SPOTIFY_CLIENT_ID'));
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('redirect_uri', spotifyRedirectUri());
-  url.searchParams.set('scope', SCOPES.join(' '));
+  url.searchParams.set('scope', SPOTIFY_SCOPES.join(' '));
   url.searchParams.set('state', state);
   url.searchParams.set('show_dialog', 'true');
   return url.toString();

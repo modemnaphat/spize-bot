@@ -1,4 +1,4 @@
-import { getSpotifyToken } from '../auth/spotify.js';
+import { getGrantedScopes, getSpotifyToken, SPOTIFY_SCOPES } from '../auth/spotify.js';
 import { sleep } from '../util.js';
 
 const BASE = 'https://api.spotify.com/v1';
@@ -46,7 +46,7 @@ async function call<T>(method: string, path: string, query?: Record<string, stri
     }
     if (!res.ok) {
       const err = body?.error;
-      throw new SpotifyError(res.status, err?.message ?? `Spotify API ${res.status}`, err?.reason);
+      throw new SpotifyError(res.status, `${method} ${path}: ${err?.message ?? res.status}`, err?.reason);
     }
     return body as T | null;
   }
@@ -65,14 +65,13 @@ export async function searchTrack(query: string): Promise<Track | null> {
     q: query,
     type: 'track',
     limit: '1',
-    market: 'from_token',
   });
   return data?.tracks.items[0] ?? null;
 }
 
 export async function getTrack(id: string): Promise<Track | null> {
   try {
-    return await call<Track>('GET', `/tracks/${id}`, { market: 'from_token' });
+    return await call<Track>('GET', `/tracks/${id}`);
   } catch (err) {
     if (err instanceof SpotifyError && (err.status === 404 || err.status === 400)) return null;
     throw err;
@@ -101,7 +100,6 @@ export async function getCurrentlyPlaying(): Promise<Track | null> {
   const data = await call<{ item: Track | null; currently_playing_type: string }>(
     'GET',
     '/me/player/currently-playing',
-    { market: 'from_token' },
   );
   return data?.currently_playing_type === 'track' ? data.item : null;
 }
@@ -141,6 +139,13 @@ export async function diagnose(): Promise<string[]> {
     }
   };
 
+  await step('scopes', async () => {
+    const granted = await getGrantedScopes();
+    if (!granted) return 'ไม่ทราบ (กด "เชื่อมใหม่" เพื่อดูสิทธิ์ที่ได้)';
+    const missing = SPOTIFY_SCOPES.filter((s) => !granted.includes(s));
+    if (missing.length) throw new Error(`ขาดสิทธิ์ ${missing.join(', ')}: กด "เชื่อมใหม่" แล้วกด Agree`);
+    return granted.join(', ');
+  });
   await step('profile', async () => {
     const p = await getProfile();
     return `${p?.display_name ?? p?.id} (product: ${p?.product ?? 'ไม่ระบุ'})`;
