@@ -32,8 +32,30 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+const REQUIRED_ENV = [
+  'ADMIN_PASSWORD',
+  'SPOTIFY_CLIENT_ID',
+  'SPOTIFY_CLIENT_SECRET',
+  'TWITCH_CLIENT_ID',
+  'TWITCH_CLIENT_SECRET',
+  'TWITCH_EVENTSUB_SECRET',
+];
+
 /** HTTP Basic auth with ADMIN_PASSWORD (any username). Returns a 401 response if not allowed. */
 export function requireAdmin(request: Request): Response | null {
+  const missing = REQUIRED_ENV.filter((name) => !process.env[name]?.trim());
+  if (!process.env.SUPABASE_URL?.trim() && !process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) missing.push('SUPABASE_URL');
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() && !process.env.SUPABASE_SECRET_KEY?.trim()) {
+    missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  }
+  if (missing.length) {
+    return new Response(
+      `ยังไม่ได้ตั้งค่า Environment Variables ใน Vercel:\n\n${missing.map((m) => `  - ${m}`).join('\n')}\n\n` +
+        'ใส่ที่ Project → Settings → Environment Variables แล้วกด Redeploy',
+      { status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+    );
+  }
+
   const expected = requireEnv('ADMIN_PASSWORD');
   const header = request.headers.get('authorization') ?? '';
   if (header.startsWith('Basic ')) {
