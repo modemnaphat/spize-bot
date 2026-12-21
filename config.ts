@@ -6,7 +6,7 @@ import type { BotConfig } from './src/config.js';
  */
 export const settings: BotConfig = {
   // ชื่อช่อง Twitch ของคุณ (ตัวพิมพ์เล็ก)
-  channel: 'ใส่ชื่อช่อง_twitch_ของคุณ',
+  channel: 'modemnp',
 
   // ตัวนำหน้าคำสั่ง
   prefix: '!',
